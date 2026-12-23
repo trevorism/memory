@@ -62,7 +62,7 @@ dependencies {
     implementation(platform("com.google.auth:google-auth-library-bom:1.53.0"))
     implementation 'com.google.auth:google-auth-library-credentials'
     implementation 'com.google.cloud:google-cloud-storage:2.74.0'
-    implementation 'com.trevorism:micronaut-utility-beans:2.3.0'
+    implementation 'com.trevorism:micronaut-utility-beans:3.0.0'
     implementation 'com.google.code.gson:gson:2.14.0'
     runtimeOnly("ch.qos.logback:logback-classic")
 
