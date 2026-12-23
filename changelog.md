@@ -1,3 +1,10 @@
+## 0.8.0
+
+Upgrade to Micronaut platform 5.2.11 and Gradle 9.9.4, and run controllers on virtual threads
+(`thread-selection: AUTO`), so a slow downstream call no longer holds up other requests on the instance. Libraries
+aligned with the platform: micronaut-utility-beans 3.0.1. Upgraded google-auth-library-bom 1.61.0, google-cloud-storage
+2.82.0 and gson 2.15.0.
+
 ## 0.7.0
 
 Trust only auth's published key set for access tokens (micronaut-utility-beans 3.0.0): tokens signed with the former
