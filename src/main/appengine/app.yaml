@@ -1,6 +1,6 @@
 runtime: java25
 service: memory
-entrypoint: java -jar memory-all.jar
+entrypoint: java -XX:AOTCache=app.aot -jar memory-all.jar
 handlers:
   - url: /.*
     secure: always
