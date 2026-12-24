@@ -107,16 +107,15 @@ class CloudStorageDataRepository implements DataRepository {
     }
 
     private Blob readBlob(String kind) {
-        Bucket bucket = storageProvider.bucket
-        return bucket?.get(kind)
+        return storageProvider.storage.get(BlobId.of(storageProvider.bucketName, kind))
     }
 
     private List<Map<String, Object>> parseBlob(Blob blob) {
         if (blob == null) {
             return []
         }
-        String content = new String(blob.getContent(), "UTF-8")
-        return gson.fromJson(content, List) ?: []
+        byte[] latestContent = storageProvider.storage.readAllBytes(BlobId.of(blob.bucket, blob.name))
+        return gson.fromJson(new String(latestContent, "UTF-8"), List) ?: []
     }
 
     private void writeFullFile(String kind, List<Map<String, Object>> items, Storage.BlobWriteOption precondition) {
