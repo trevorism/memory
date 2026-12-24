@@ -1,3 +1,9 @@
+## 0.9.1
+
+Read an object type's latest content instead of the generation its metadata named. A write that landed between the two
+reads used to delete that generation, so the read failed with a 404 and the request returned 500; now reads see the
+newer content and a racing write is refused with 409 by the existing generation precondition.
+
 ## 0.9.0
 
 Use micronaut-utility-beans 3.0.2 and secure-http-utils 3.4.0: an app token is fetched once per process, shared by
