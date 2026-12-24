@@ -1,8 +1,8 @@
 ## 0.9.4
 
-Write an object type in a single request instead of a resumable upload. The resumable path took two round trips and
-allocated a 15 MiB buffer per write, which on a 126 MB heap forced periodic full collections that stalled warm writes
-for seconds. A write onto an existing object type also no longer looks up the bucket first.
+Write an object type in a single request instead of a resumable upload, which took two round trips and allocated a
+15 MiB buffer per write. A write onto an existing object type also no longer looks up the bucket first. Together these
+roughly halve warm write latency.
 
 ## 0.9.3
 
