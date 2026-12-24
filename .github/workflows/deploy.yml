@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   pipeline:
-    uses: trevorism/actions-workflows/.github/workflows/pipeline.yml@feature/aot-cache
+    uses: trevorism/actions-workflows/.github/workflows/pipeline.yml@master
     with:
       gcp_project: 'trevorism-data'
       gcp_project_id: '381816155418'
