@@ -11,10 +11,14 @@ import com.google.gson.GsonBuilder
 import com.trevorism.bean.StorageProvider
 import com.trevorism.model.exception.ConflictException
 
+import java.util.concurrent.ThreadLocalRandom
+
 @jakarta.inject.Singleton
 class CloudStorageDataRepository implements DataRepository {
 
     private static final int PRECONDITION_FAILED = 412
+    private static final int WRITE_ATTEMPTS = 5
+    private static final long BACKOFF_STEP_MILLIS = 25
     private final StorageProvider storageProvider
     private Gson gson = new GsonBuilder().setDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'").create()
 
@@ -41,24 +45,25 @@ class CloudStorageDataRepository implements DataRepository {
     Map<String, Object> create(String kind, Map<String, Object> data) {
         kind = kind.toLowerCase()
         addIdIfItDoesNotExist(data)
-        Blob blob = readBlob(kind)
-        List<Map<String, Object>> items = parseBlob(blob)
-        def existing = items.find() { it.id == data.id }
-        if (existing) {
-            throw new ConflictException("Item with id ${data.id} already exists in ${kind}")
+        return writeAgainstLatest(kind) { Blob blob ->
+            List<Map<String, Object>> items = parseBlob(blob)
+            if (items.find { it.id == data.id }) {
+                throw new ConflictException("Item with id ${data.id} already exists in ${kind}")
+            }
+            items << data
+            writeFullFile(kind, items, preconditionFor(blob))
+            return data
         }
-
-        items << data
-        writeFullFile(kind, items, preconditionFor(blob))
-        return data
     }
 
     @Override
     int bulkReplace(String kind, List<Map<String, Object>> data) {
         kind = kind.toLowerCase()
         data.each { addIdIfItDoesNotExist(it) }
-        writeFullFile(kind, data, preconditionFor(readBlob(kind)))
-        return data.size()
+        return writeAgainstLatest(kind) { Blob blob ->
+            writeFullFile(kind, data, preconditionFor(blob))
+            return data.size()
+        }
     }
 
     @Override
@@ -79,31 +84,48 @@ class CloudStorageDataRepository implements DataRepository {
     @Override
     Map<String, Object> update(String kind, String id, Map<String, Object> data) {
         kind = kind.toLowerCase()
-        Blob blob = readBlob(kind)
-        List<Map<String, Object>> items = parseBlob(blob)
-        def existing = items.find() { it.id == id }
-        if (existing) {
+        return writeAgainstLatest(kind) { Blob blob ->
+            List<Map<String, Object>> items = parseBlob(blob)
+            def existing = items.find { it.id == id }
+            if (!existing) {
+                return [:]
+            }
             data["id"] = id
             items.remove(existing)
             items << data
             writeFullFile(kind, items, preconditionFor(blob))
             return data
         }
-        return [:]
     }
 
     @Override
     Map<String, Object> delete(String kind, String id) {
         kind = kind.toLowerCase()
-        Blob blob = readBlob(kind)
-        List<Map<String, Object>> items = parseBlob(blob)
-        def existing = items.find() { it.id == id }
-        if (existing) {
+        return writeAgainstLatest(kind) { Blob blob ->
+            List<Map<String, Object>> items = parseBlob(blob)
+            def existing = items.find { it.id == id }
+            if (!existing) {
+                return [:]
+            }
             items.remove(existing)
             writeFullFile(kind, items, preconditionFor(blob))
             return existing
         }
-        return [:]
+    }
+
+    private <T> T writeAgainstLatest(String kind, Closure<T> write) {
+        StaleGenerationException lastConflict = null
+        for (int attempt = 1; attempt <= WRITE_ATTEMPTS; attempt++) {
+            try {
+                return write(readBlob(kind))
+            } catch (StaleGenerationException e) {
+                lastConflict = e
+                if (attempt < WRITE_ATTEMPTS) {
+                    Thread.sleep(ThreadLocalRandom.current().nextLong(1, BACKOFF_STEP_MILLIS * attempt + 1))
+                }
+            }
+        }
+        throw new ConflictException("${kind} was modified concurrently, the write was not applied", lastConflict)
     }
 
     private Blob readBlob(String kind) {
@@ -127,9 +149,15 @@ class CloudStorageDataRepository implements DataRepository {
             storageProvider.storage.createFrom(blobInfo, new ByteArrayInputStream(byteArr), precondition)
         } catch (StorageException e) {
             if (e.code == PRECONDITION_FAILED) {
-                throw new ConflictException("${kind} was modified concurrently, the write was not applied", e)
+                throw new StaleGenerationException(e)
             }
             throw e
+        }
+    }
+
+    private static class StaleGenerationException extends RuntimeException {
+        StaleGenerationException(StorageException cause) {
+            super(cause)
         }
     }
 

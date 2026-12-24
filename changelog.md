@@ -1,3 +1,9 @@
+## 0.9.3
+
+Retry a write that loses a race inside memory. When another write to the same object type commits first, the write
+re-reads the latest content and reapplies itself, up to five attempts with jittered backoff, so clients see a 409 only
+for a real conflict such as an existing id, not for routine contention.
+
 ## 0.9.2
 
 Use micronaut-utility-beans 3.0.3 (micronaut-security-utils 4.1.0): a request whose token arrives while a cold instance
