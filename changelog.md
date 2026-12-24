@@ -1,3 +1,8 @@
+## 0.9.2
+
+Start from a JDK AOT cache trained offline at deploy time. Classes arrive loaded and linked, so an F1 instance becomes
+ready in about half the time and holds less memory.
+
 ## 0.9.1
 
 Read an object type's latest content instead of the generation its metadata named. A write that landed between the two
