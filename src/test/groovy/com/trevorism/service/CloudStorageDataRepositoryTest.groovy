@@ -73,7 +73,27 @@ class CloudStorageDataRepositoryTest {
 
         new CloudStorageDataRepository(fake.provider()).update("task", "1", [name: "updated"])
 
-        assert fake.writeOptions == [Storage.BlobWriteOption.generationMatch(METADATA_GENERATION)]
+        assert fake.writeOptions == [Storage.BlobTargetOption.generationMatch(METADATA_GENERATION)]
+    }
+
+    @Test
+    void testWritingOntoAnExistingTypeSkipsTheBucketLookup() {
+        FakeStorage fake = new FakeStorage()
+
+        new CloudStorageDataRepository(fake.provider()).create("task", [id: "2", name: "second"])
+
+        assert fake.bucketLookups == 0
+        assert fake.writeOptions == [Storage.BlobTargetOption.generationMatch(METADATA_GENERATION)]
+    }
+
+    @Test
+    void testWritingANewTypeEnsuresTheBucketAndRequiresTheTypeToStillBeAbsent() {
+        FakeStorage fake = new FakeStorage(existingTypes: [])
+
+        new CloudStorageDataRepository(fake.provider()).create("task", [id: "1", name: "first"])
+
+        assert fake.bucketLookups == 1
+        assert fake.writeOptions == [Storage.BlobTargetOption.doesNotExist()]
     }
 
     @Test
@@ -136,16 +156,16 @@ class CloudStorageDataRepositoryTest {
                 getOptions  : { -> StorageOptions.newBuilder().setProjectId("test").setCredentials(NoCredentials.getInstance()).build() },
                 get         : { BlobId blobId, Object[] options -> BlobInfo.newBuilder(BlobId.of(blobId.bucket, blobId.name, generation)).build().asBlob(storage) },
                 readAllBytes: { BlobId blobId, Object[] options -> content.getBytes("UTF-8") },
-                createFrom  : { BlobInfo blobInfo, InputStream written, Storage.BlobWriteOption[] options ->
+                create      : { BlobInfo blobInfo, byte[] written, Storage.BlobTargetOption[] options ->
                     writeAttempts++
                     if (concurrentWrites > 0) {
                         concurrentWrites--
                         commit(GSON.toJson(items() + [[id: "concurrent", name: "other"]]))
                     }
-                    if (!(Storage.BlobWriteOption.generationMatch(generation) in options)) {
+                    if (!(Storage.BlobTargetOption.generationMatch(generation) in options)) {
                         throw new StorageException(412, "Precondition Failed")
                     }
-                    commit(written.getText("UTF-8"))
+                    commit(new String(written, "UTF-8"))
                     null
                 }
         ] as Storage
@@ -177,16 +197,18 @@ class CloudStorageDataRepositoryTest {
 
     private static class FakeStorage {
         List<BlobId> contentReads = []
-        List<Storage.BlobWriteOption> writeOptions = []
+        List<Storage.BlobTargetOption> writeOptions = []
+        int bucketLookups
+        List<String> existingTypes = ["task"]
 
         Storage storage = [
                 getOptions  : { -> StorageOptions.newBuilder().setProjectId("test").setCredentials(NoCredentials.getInstance()).build() },
-                get         : { BlobId blobId, Object[] options -> blobAt(blobId) },
+                get         : { BlobId blobId, Object[] options -> blobId.name in existingTypes ? blobAt(blobId) : null },
                 readAllBytes: { BlobId blobId, Object[] options ->
                     contentReads << blobId
                     LATEST_CONTENT.getBytes("UTF-8")
                 },
-                createFrom  : { BlobInfo blobInfo, InputStream content, Storage.BlobWriteOption[] options ->
+                create      : { BlobInfo blobInfo, byte[] content, Storage.BlobTargetOption[] options ->
                     writeOptions.addAll(options)
                     null
                 }
@@ -206,6 +228,7 @@ class CloudStorageDataRepositoryTest {
 
                 @Override
                 Bucket getOrCreateBucket() {
+                    bucketLookups++
                     return null
                 }
             }

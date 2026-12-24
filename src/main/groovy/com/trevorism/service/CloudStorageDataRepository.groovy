@@ -51,7 +51,7 @@ class CloudStorageDataRepository implements DataRepository {
                 throw new ConflictException("Item with id ${data.id} already exists in ${kind}")
             }
             items << data
-            writeFullFile(kind, items, preconditionFor(blob))
+            writeFullFile(kind, items, blob)
             return data
         }
     }
@@ -61,7 +61,7 @@ class CloudStorageDataRepository implements DataRepository {
         kind = kind.toLowerCase()
         data.each { addIdIfItDoesNotExist(it) }
         return writeAgainstLatest(kind) { Blob blob ->
-            writeFullFile(kind, data, preconditionFor(blob))
+            writeFullFile(kind, data, blob)
             return data.size()
         }
     }
@@ -93,7 +93,7 @@ class CloudStorageDataRepository implements DataRepository {
             data["id"] = id
             items.remove(existing)
             items << data
-            writeFullFile(kind, items, preconditionFor(blob))
+            writeFullFile(kind, items, blob)
             return data
         }
     }
@@ -108,7 +108,7 @@ class CloudStorageDataRepository implements DataRepository {
                 return [:]
             }
             items.remove(existing)
-            writeFullFile(kind, items, preconditionFor(blob))
+            writeFullFile(kind, items, blob)
             return existing
         }
     }
@@ -140,13 +140,14 @@ class CloudStorageDataRepository implements DataRepository {
         return gson.fromJson(new String(latestContent, "UTF-8"), List) ?: []
     }
 
-    private void writeFullFile(String kind, List<Map<String, Object>> items, Storage.BlobWriteOption precondition) {
-        storageProvider.getOrCreateBucket()
-        BlobId blobId = BlobId.of(storageProvider.bucketName, kind)
-        BlobInfo blobInfo = BlobInfo.newBuilder(blobId).build()
-        def byteArr = gson.toJson(items).getBytes("UTF-8")
+    private void writeFullFile(String kind, List<Map<String, Object>> items, Blob latest) {
+        if (latest == null) {
+            storageProvider.getOrCreateBucket()
+        }
+        BlobInfo blobInfo = BlobInfo.newBuilder(BlobId.of(storageProvider.bucketName, kind)).build()
+        byte[] content = gson.toJson(items).getBytes("UTF-8")
         try {
-            storageProvider.storage.createFrom(blobInfo, new ByteArrayInputStream(byteArr), precondition)
+            storageProvider.storage.create(blobInfo, content, preconditionFor(latest))
         } catch (StorageException e) {
             if (e.code == PRECONDITION_FAILED) {
                 throw new StaleGenerationException(e)
@@ -161,11 +162,11 @@ class CloudStorageDataRepository implements DataRepository {
         }
     }
 
-    private static Storage.BlobWriteOption preconditionFor(Blob blob) {
+    private static Storage.BlobTargetOption preconditionFor(Blob blob) {
         if (blob == null) {
-            return Storage.BlobWriteOption.doesNotExist()
+            return Storage.BlobTargetOption.doesNotExist()
         }
-        return Storage.BlobWriteOption.generationMatch(blob.getGeneration())
+        return Storage.BlobTargetOption.generationMatch(blob.getGeneration())
     }
 
     private static void addIdIfItDoesNotExist(Map<String, Object> jsonObject) {
