@@ -62,14 +62,14 @@ dependencies {
     implementation(platform("com.google.auth:google-auth-library-bom:1.61.0"))
     implementation 'com.google.auth:google-auth-library-credentials'
     implementation 'com.google.cloud:google-cloud-storage:2.82.0'
-    implementation 'com.trevorism:micronaut-utility-beans:3.0.1'
+    implementation 'com.trevorism:micronaut-utility-beans:3.0.2'
     implementation 'com.google.code.gson:gson:2.15.0'
     runtimeOnly("ch.qos.logback:logback-classic")
 
     testImplementation 'com.trevorism:test-result-events:0.3.0'
 
     acceptanceImplementation 'io.cucumber:cucumber-groovy:6.10.4'
-    acceptanceImplementation 'com.trevorism:secure-http-utils:3.3.0'
+    acceptanceImplementation 'com.trevorism:secure-http-utils:3.4.0'
     acceptanceImplementation 'com.google.code.gson:gson:2.15.0'
 }
 
