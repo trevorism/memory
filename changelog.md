@@ -1,3 +1,8 @@
+## 0.9.5
+
+Type-check the classes that call the Cloud Storage SDK at compile time, so an SDK upgrade that removes or renames a
+method fails the build instead of failing at runtime. No runtime change.
+
 ## 0.9.4
 
 Write an object type in a single request instead of a resumable upload, which took two round trips and allocated a
