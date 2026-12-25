@@ -11,8 +11,10 @@ import com.google.gson.GsonBuilder
 import com.trevorism.bean.StorageProvider
 import com.trevorism.model.exception.ConflictException
 
+import groovy.transform.TypeChecked
 import java.util.concurrent.ThreadLocalRandom
 
+@TypeChecked
 @jakarta.inject.Singleton
 class CloudStorageDataRepository implements DataRepository {
 
@@ -88,7 +90,7 @@ class CloudStorageDataRepository implements DataRepository {
             List<Map<String, Object>> items = parseBlob(blob)
             def existing = items.find { it.id == id }
             if (!existing) {
-                return [:]
+                return [:] as Map<String, Object>
             }
             data["id"] = id
             items.remove(existing)
@@ -105,7 +107,7 @@ class CloudStorageDataRepository implements DataRepository {
             List<Map<String, Object>> items = parseBlob(blob)
             def existing = items.find { it.id == id }
             if (!existing) {
-                return [:]
+                return [:] as Map<String, Object>
             }
             items.remove(existing)
             writeFullFile(kind, items, blob)
